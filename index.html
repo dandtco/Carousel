@@ -1,0 +1,1533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Carousel — AI Slide Deck Generator</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='24' y2='24' gradientUnits='userSpaceOnUse'%3E%3Cstop offset='0' stop-color='%23FF6B35'/%3E%3Cstop offset='1' stop-color='%23EC4899'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='12' cy='12' r='11' fill='url(%23g)'/%3E%3Cg fill='%23fff'%3E%3Crect x='9.4' y='2.3' width='5.2' height='7.2' rx='1.7' transform='rotate(0 12 12)'/%3E%3Crect x='9.4' y='2.3' width='5.2' height='7.2' rx='1.7' transform='rotate(120 12 12)'/%3E%3Crect x='9.4' y='2.3' width='5.2' height='7.2' rx='1.7' transform='rotate(240 12 12)'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
+<style>
+  :root{
+    --bg:#FFFFFF; --surface:#F7F7F8; --border:#E7E7EA; --ink:#111114; --muted:#75757F;
+    --orange:#FF6B35; --blue:#3B82F6; --purple:#8B5CF6; --teal:#12A594; --pink:#EC4899;
+    --radius-lg:22px; --radius-md:14px; --radius-full:999px;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{background:var(--bg); color:var(--ink); font-family:'Inter',sans-serif; -webkit-font-smoothing:antialiased;}
+  a{color:inherit;}
+  ::selection{background:var(--ink); color:#fff;}
+
+  .wrap{max-width:900px; margin:0 auto; padding:0 24px 100px;}
+
+  header{display:flex; align-items:center; justify-content:space-between; padding:26px 0;}
+  .nav-wrap{position:relative;}
+  .burger{display:flex; flex-direction:column; gap:4px; cursor:pointer; background:none; border:none; padding:6px;}
+  .burger span{width:20px; height:2px; background:var(--ink); border-radius:2px;}
+  .nav-menu{display:none; position:absolute; top:38px; left:0; background:#fff; border:1px solid var(--border); border-radius:14px; box-shadow:0 16px 34px -14px rgba(17,17,20,0.3); width:210px; padding:8px; z-index:30;}
+  .nav-menu.show{display:block;}
+  .nav-item{display:flex; align-items:center; gap:9px; width:100%; text-align:left; background:none; border:none; padding:10px 11px; border-radius:9px; font-size:14px; font-family:'Inter',sans-serif; color:var(--ink); cursor:pointer;}
+  .nav-item:hover{background:var(--surface);}
+  .nav-sub{display:none; padding:2px 4px 6px; margin-top:2px; border-top:1px solid var(--border);}
+  .nav-sub.show{display:block;}
+  .nav-sub-label{font-size:10.5px; text-transform:uppercase; letter-spacing:0.07em; color:var(--muted); padding:10px 9px 5px;}
+  .nav-lang-opt{display:block; width:100%; text-align:left; background:none; border:none; padding:8px 10px; border-radius:8px; font-size:13.5px; font-family:'Inter',sans-serif; color:var(--ink); cursor:pointer;}
+  .nav-lang-opt:hover{background:var(--surface);}
+  .nav-lang-opt.active{background:var(--ink); color:#fff;}
+
+  /* ---------------- ACCOUNT ---------------- */
+  .account-wrap{position:relative;}
+  .account-btn{background:var(--surface); border:1px solid var(--border); color:var(--ink); font-family:'Inter',sans-serif; font-size:13px; font-weight:600; padding:9px 16px; border-radius:999px; cursor:pointer;}
+  .account-btn:hover{border-color:var(--ink);}
+  .account-menu{display:none; position:absolute; top:44px; right:0; background:#fff; border:1px solid var(--border); border-radius:14px; box-shadow:0 16px 34px -14px rgba(17,17,20,0.3); width:250px; padding:14px; z-index:30;}
+  .account-menu.show{display:block;}
+  .account-info{font-size:13.5px; font-weight:700; padding:2px 4px 10px; border-bottom:1px solid var(--border); margin-bottom:8px;}
+  .account-info span{display:block; font-weight:400; color:var(--muted); font-size:12px; margin-top:2px;}
+  .signin-form label{display:block; font-size:10.5px; text-transform:uppercase; letter-spacing:0.07em; color:var(--muted); margin:10px 0 5px;}
+  .signin-form label:first-child{margin-top:0;}
+  .signin-form input{width:100%; border:1px solid var(--border); border-radius:9px; padding:9px 12px; font-family:'Inter',sans-serif; font-size:13.5px; background:var(--surface);}
+  .signin-form input:focus{outline:none; border-color:var(--ink);}
+  .signin-note{font-size:11px; color:var(--muted); line-height:1.5; margin-top:10px;}
+
+  /* ---------------- SIGN-IN MODAL ---------------- */
+  .signin-modal{background:#fff; border-radius:20px; width:100%; max-width:420px; padding:38px 32px 32px; position:relative; text-align:center;}
+  .signin-modal h2{font-size:23px; font-weight:800; letter-spacing:-0.01em; margin-bottom:9px;}
+  .signin-modal > p{color:var(--muted); font-size:14px; line-height:1.5; margin-bottom:26px;}
+  .signin-modal .close-x{position:absolute; top:16px; right:16px; color:var(--ink); font-size:19px;}
+  .oauth-btn{width:100%; display:flex; align-items:center; justify-content:center; gap:10px; background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:13px; font-family:'Inter',sans-serif; font-size:14.5px; font-weight:600; color:var(--ink); cursor:pointer; margin-bottom:10px;}
+  .oauth-btn:hover{background:#EFEFF2;}
+  .oauth-note{display:none; font-size:12px; color:var(--muted); background:var(--surface); border-radius:10px; padding:11px 13px; margin:2px 0 16px; line-height:1.5; text-align:left;}
+  .oauth-note.show{display:block;}
+  .signin-divider{display:flex; align-items:center; gap:10px; color:var(--muted); font-size:11.5px; margin:16px 0;}
+  .signin-divider::before, .signin-divider::after{content:""; flex:1; height:1px; background:var(--border);}
+  .more-options-btn{width:100%; background:#fff; border:1px solid var(--border); border-radius:12px; padding:13px; font-family:'Inter',sans-serif; font-size:14.5px; font-weight:600; color:var(--ink); cursor:pointer;}
+  .more-options-btn:hover{border-color:var(--ink);}
+  .signin-form{text-align:left; margin-top:16px;}
+
+  /* ---------------- MY DECKS ---------------- */
+  .decks-panel{background:#fff; border-radius:18px; width:100%; max-width:460px; max-height:78vh; display:flex; flex-direction:column; overflow:hidden;}
+  .decks-head{display:flex; align-items:center; justify-content:space-between; padding:16px 18px; border-bottom:1px solid var(--border); font-weight:700; font-size:15px;}
+  .decks-list{overflow-y:auto; padding:8px;}
+  .decks-empty{color:var(--muted); font-size:13.5px; text-align:center; padding:30px 10px;}
+  .deck-row{display:flex; align-items:center; gap:10px; padding:10px; border-radius:10px;}
+  .deck-row:hover{background:var(--surface);}
+  .deck-row-info{flex:1; min-width:0;}
+  .deck-row-title{font-size:13.5px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .deck-row-meta{font-size:11.5px; color:var(--muted); margin-top:2px;}
+  .wordmark{display:flex; align-items:center; gap:8px; font-weight:700; font-size:15px;}
+  .wordmark .mark{width:24px; height:24px; flex:none; display:flex;}
+  .wordmark .mark svg{width:100%; height:100%;}
+
+  /* ---------------- HERO ---------------- */
+  .hero{text-align:center; padding:46px 0 8px;}
+  .hero h1{font-size:clamp(30px,4.6vw,44px); font-weight:800; letter-spacing:-0.02em; line-height:1.14;}
+  .hero p{color:var(--muted); font-size:16px; margin-top:12px;}
+
+  /* ---------------- COMPOSER ---------------- */
+  .composer{
+    margin-top:34px; background:var(--bg); border:1px solid var(--border); border-radius:var(--radius-lg);
+    box-shadow:0 18px 40px -22px rgba(17,17,20,0.16); padding:6px 6px 6px 22px;
+  }
+  .composer textarea{
+    width:100%; border:none; outline:none; resize:none; background:transparent; color:var(--ink);
+    font-family:'Inter',sans-serif; font-size:16.5px; padding:18px 10px 8px 0; min-height:30px; max-height:120px;
+  }
+  .composer textarea::placeholder{color:#B4B4BC;}
+  .composer-row{display:flex; align-items:center; gap:8px; padding:8px 8px 8px 0; flex-wrap:wrap;}
+  .icon-btn{
+    width:38px; height:38px; border-radius:50%; border:1px solid var(--border); background:var(--bg); color:var(--ink);
+    display:flex; align-items:center; justify-content:center; cursor:pointer; flex:none; font-size:17px;
+  }
+  .pill-select{position:relative;}
+  .pill-select select{
+    appearance:none; -webkit-appearance:none; border:1px solid var(--border); background:var(--surface); color:var(--ink);
+    font-family:'Inter',sans-serif; font-size:13px; font-weight:500; padding:9px 30px 9px 14px; border-radius:var(--radius-full); cursor:pointer;
+  }
+  .pill-select::after{content:"⌄"; position:absolute; right:12px; top:50%; transform:translateY(-50%); color:var(--muted); pointer-events:none; font-size:12px;}
+  .spacer{flex:1;}
+  .generate-btn{
+    background:var(--ink); color:#fff; border:none; border-radius:var(--radius-full); padding:11px 22px;
+    font-family:'Inter',sans-serif; font-weight:600; font-size:14px; cursor:pointer; display:flex; align-items:center; gap:8px;
+    transition:transform .12s ease, background .12s ease;
+  }
+  .generate-btn:hover{transform:translateY(-1px); background:#000;}
+  .generate-btn:disabled{opacity:.45; cursor:progress; transform:none;}
+  .gen-only{transition:opacity .15s ease;}
+
+  /* ---------------- STYLE PANEL (font & background) ---------------- */
+  .style-wrap{position:relative;}
+  .style-panel{display:none; position:absolute; bottom:46px; left:0; z-index:20; background:#fff; border:1px solid var(--border); border-radius:14px; padding:14px 16px; box-shadow:0 14px 34px -14px rgba(17,17,20,0.3); width:240px;}
+  .style-panel.show{display:block;}
+  .style-group{margin-bottom:12px;}
+  .style-group:last-child{margin-bottom:0;}
+  .style-group label{display:block; font-size:10.5px; text-transform:uppercase; letter-spacing:0.08em; color:var(--muted); margin-bottom:7px;}
+  .style-opts{display:flex; gap:6px; flex-wrap:wrap;}
+  .style-opt{border:1px solid var(--border); background:var(--surface); color:var(--ink); font-family:'Inter',sans-serif; font-size:12.5px; padding:6px 12px; border-radius:999px; cursor:pointer;}
+  .style-opt.selected{background:var(--ink); color:#fff; border-color:var(--ink);}
+
+  /* ---------------- ATTACH PREVIEW ---------------- */
+  .attach-preview{display:none; padding:0 10px 8px;}
+  .attach-preview.show{display:flex;}
+  .type-chip-row{display:none; padding:0 10px 8px; flex-wrap:wrap; gap:6px;}
+  .type-chip-row.show{display:flex;}
+  .type-chip{display:flex; align-items:center; gap:7px; background:var(--ink); color:#fff; font-size:12.5px; font-weight:600; padding:7px 8px 7px 13px; border-radius:999px;}
+  .type-chip button{background:none; border:none; color:rgba(255,255,255,0.65); font-size:13px; cursor:pointer; padding:0 2px; line-height:1;}
+  .type-chip button:hover{color:#fff;}
+  .attach-chip{display:flex; align-items:center; gap:8px; background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:5px 8px 5px 5px;}
+  .attach-chip img{width:34px; height:34px; object-fit:cover; border-radius:7px;}
+  .attach-chip span{font-size:12px; color:var(--muted); font-weight:500;}
+  .attach-chip button{background:none; border:none; color:var(--muted); font-size:15px; cursor:pointer; padding:0 4px;}
+  .attach-chip button:hover{color:var(--ink);}
+
+  /* ---------------- QUICK STARTS ---------------- */
+  .quickstarts{display:flex; justify-content:center; gap:34px; flex-wrap:wrap; margin-top:40px;}
+  .qs{display:flex; flex-direction:column; align-items:center; gap:9px; cursor:pointer; background:none; border:none;}
+  .qs .ic{width:46px; height:46px; border-radius:14px; display:flex; align-items:center; justify-content:center; box-shadow:0 8px 18px -8px rgba(0,0,0,0.25); transition:transform .15s ease, box-shadow .15s ease;}
+  .qs.selected .ic{box-shadow:0 0 0 3px var(--bg), 0 0 0 5.5px var(--ink), 0 8px 18px -8px rgba(0,0,0,0.25);}
+  .qs.selected span{color:var(--ink); font-weight:600;}
+  .qs span{font-size:12.5px; color:var(--muted); font-weight:500;}
+  .qs:hover .ic{transform:translateY(-2px);}
+
+  .status-line{text-align:center; color:var(--muted); font-size:13.5px; margin-top:18px; min-height:18px;}
+
+  /* ---------------- RESULTS ---------------- */
+  .results{display:none; margin-top:56px;}
+  .results.show{display:block;}
+  .results-head{display:flex; align-items:baseline; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:20px;}
+  .results-head h2{font-size:22px; font-weight:700; letter-spacing:-0.01em;}
+  .results-head .count{color:var(--muted); font-size:13px; font-weight:500;}
+
+  .grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:18px;}
+  .card{
+    background:var(--bg); border:1px solid var(--border); border-radius:16px; cursor:pointer;
+    overflow:hidden; transition:all .15s ease; position:relative;
+  }
+  .card:hover{border-color:var(--ink); transform:translateY(-2px); box-shadow:0 16px 30px -18px rgba(17,17,20,0.3);}
+  .thumb-wrap{position:relative; width:100%; overflow:hidden; background:#fff;}
+  .thumb-wrap .screen{position:absolute; top:0; left:0; transform-origin:top left; box-shadow:none; border-radius:0; pointer-events:none;}
+  .card-foot{display:flex; align-items:center; gap:9px; padding:10px 13px; border-top:1px solid var(--border);}
+  .card-foot .badge{width:20px; height:20px; border-radius:6px; display:flex; align-items:center; justify-content:center; color:#fff; font-size:9.5px; font-weight:700;}
+  .card-foot .ctype{font-size:10.5px; color:var(--muted); text-transform:uppercase; letter-spacing:0.06em; font-weight:600;}
+
+  /* ---------------- PREVIEW OVERLAY ---------------- */
+  .overlay{display:none; position:fixed; inset:0; background:rgba(17,17,20,0.55); z-index:50; align-items:center; justify-content:center; padding:26px;}
+  .overlay.show{display:flex;}
+  .preview-panel{width:100%; max-width:920px; display:flex; flex-direction:column; align-items:center;}
+  .screen{
+    border-radius:20px; background:#fff; position:relative; overflow:hidden;
+    display:flex; flex-direction:column; padding:5.5% 6.5%; box-shadow:0 30px 70px -20px rgba(0,0,0,0.45);
+  }
+  .screen .topbar{position:absolute; top:0; left:0; right:0; height:7px;}
+  .screen-inner{flex:1; display:flex; flex-direction:column; justify-content:center; min-height:0;}
+  .screen-inner.center-txt{align-items:center; text-align:center;}
+  .screen .kicker{font-size:12px; text-transform:uppercase; letter-spacing:0.12em; font-weight:700;}
+  .screen h3{font-size:clamp(20px,2.9vw,30px); font-weight:800; line-height:1.16; margin-top:8px; max-width:88%; letter-spacing:-0.01em;}
+  .screen .subtitle{color:var(--muted); font-size:15px; margin-top:12px; max-width:72%;}
+  .screen ul.plain{margin-top:16px; display:flex; flex-direction:column; gap:12px; max-width:76%;}
+  .screen ul.plain li{list-style:none; position:relative; padding-left:22px; font-size:16px; line-height:1.4;}
+  .screen ul.plain li::before{content:""; position:absolute; left:0; top:7px; width:8px; height:8px; border-radius:2px; background:var(--accent, var(--ink));}
+  .screen .quote{font-size:clamp(18px,2.4vw,25px); font-weight:600; max-width:78%; line-height:1.34; letter-spacing:-0.01em;}
+  .screen .attribution{margin-top:14px; color:var(--muted); font-size:13px; font-weight:500;}
+  .screen .num{position:absolute; bottom:16px; right:20px; font-size:10.5px; color:var(--muted); font-weight:500;}
+  .screen .actlabel{font-size:11.5px; letter-spacing:0.12em; text-transform:uppercase; font-weight:700; margin-bottom:10px;}
+
+  /* icon-grid layout */
+  .icon-grid-wrap{display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:18px; width:100%;}
+  .icon-card{background:var(--surface); border-radius:12px; padding:16px 17px; display:flex; flex-direction:column; gap:8px;}
+  .icon-card .ic{width:32px; height:32px; border-radius:9px; display:flex; align-items:center; justify-content:center; flex:none;}
+  .icon-card .lbl{font-weight:700; font-size:14px; line-height:1.25;}
+  .icon-card .desc{font-size:12px; color:var(--muted); line-height:1.4;}
+
+  /* comparison layout */
+  .cmp-wrap{display:flex; gap:14px; margin-top:18px; width:100%;}
+  .cmp-col{flex:1; border-radius:12px; padding:16px; background:var(--surface);}
+  .cmp-col .cmp-head{font-weight:800; font-size:13.5px; text-transform:uppercase; letter-spacing:0.05em; padding-bottom:9px; margin-bottom:9px; border-bottom:2px solid;}
+  .cmp-col ul{display:flex; flex-direction:column; gap:9px;}
+  .cmp-col li{list-style:none; font-size:13px; line-height:1.4; padding-left:14px; position:relative;}
+  .cmp-col li::before{content:"—"; position:absolute; left:0; color:var(--muted);}
+
+  /* stats layout */
+  .stats-wrap{display:flex; gap:16px; margin-top:28px; width:100%;}
+  .stat-block{flex:1; text-align:center;}
+  .stat-num{font-size:clamp(28px,4vw,46px); font-weight:800; letter-spacing:-0.02em;}
+  .stat-label{font-size:12.5px; color:var(--muted); margin-top:8px; font-weight:500;}
+
+  /* process layout */
+  .process-wrap{display:flex; align-items:flex-start; gap:0; margin-top:34px; width:100%; position:relative;}
+  .process-line{position:absolute; top:18px; left:8%; right:8%; height:2px; background:var(--border); z-index:0;}
+  .step{flex:1; text-align:center; position:relative; z-index:1; padding:0 5px;}
+  .step-circle{width:36px; height:36px; border-radius:50%; color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:13.5px; margin:0 auto 10px;}
+  .step-label{font-size:12.5px; font-weight:600; line-height:1.3;}
+
+  .preview-nav{display:flex; align-items:center; justify-content:center; gap:22px; margin-top:20px;}
+  .preview-nav button{background:#fff; border:1px solid var(--border); width:38px; height:38px; border-radius:50%; cursor:pointer; font-size:15px;}
+  .preview-nav .cnt{color:#fff; font-size:13px; min-width:56px; text-align:center;}
+  .close-x{position:absolute; top:18px; right:18px; background:none; border:none; color:#fff; font-size:22px; cursor:pointer;}
+
+  /* ---------------- EXPORT + REVISE ---------------- */
+  .export-row{display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin-top:30px; padding-top:24px; border-top:1px solid var(--border);}
+  .btn{border-radius:var(--radius-full); padding:12px 22px; font-size:13.5px; font-weight:600; cursor:pointer; font-family:'Inter',sans-serif; border:1px solid var(--border); background:#fff; color:var(--ink);}
+  .btn.primary{background:var(--ink); color:#fff; border-color:var(--ink);}
+  .export-note{color:var(--muted); font-size:12px; max-width:260px; line-height:1.5;}
+  .disclaimer{color:var(--muted); font-size:11.5px; margin:-8px 0 16px; line-height:1.5;}
+
+  /* ---------------- CHAT LOG ---------------- */
+  .chatlog{display:flex; flex-direction:column; gap:16px; margin-bottom:0;}
+  .chatlog:not(:empty){margin-top:30px; margin-bottom:24px;}
+  .log-turn{display:flex; flex-direction:column; gap:7px;}
+  .log-user{align-self:flex-end; background:var(--ink); color:#fff; padding:10px 16px; border-radius:16px 16px 4px 16px; font-size:13.5px; max-width:78%; line-height:1.45;}
+  .log-ai{align-self:flex-start; color:var(--muted); font-size:13px; display:flex; align-items:flex-start; gap:8px; padding-left:2px; max-width:78%; line-height:1.45;}
+  .log-ai .check{width:16px; height:16px; border-radius:50%; background:#12A594; color:#fff; display:flex; align-items:center; justify-content:center; font-size:9px; flex:none; margin-top:1px;}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <div class="nav-wrap">
+      <button class="burger" onclick="toggleNavMenu()" aria-label="Menu"><span></span><span></span><span></span></button>
+      <div class="nav-menu" id="navMenu">
+        <button class="nav-item" onclick="goHome()">🏠 <span id="menuHomeLabel">Home</span></button>
+        <button class="nav-item" onclick="goBuilder()">🛠️ <span id="menuBuilderLabel">Builder</span></button>
+        <button class="nav-item" onclick="toggleSettingsSub()">⚙️ <span id="menuSettingsLabel">Settings</span></button>
+        <div class="nav-sub" id="navSettingsSub">
+          <div class="nav-sub-label" id="languageLabelText">Language</div>
+          <button class="nav-lang-opt" data-lang="ja" onclick="applyLanguage('ja')">日本語</button>
+          <button class="nav-lang-opt active" data-lang="en-us" onclick="applyLanguage('en-us')">English (US)</button>
+          <button class="nav-lang-opt" data-lang="en-gb" onclick="applyLanguage('en-gb')">English (UK)</button>
+          <button class="nav-lang-opt" data-lang="genz" onclick="applyLanguage('genz')">English (Chronically Online)</button>
+        </div>
+      </div>
+    </div>
+    <div class="wordmark">
+      <div class="mark">
+        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="markGrad" x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse">
+              <stop offset="0" stop-color="#FF6B35"/>
+              <stop offset="1" stop-color="#EC4899"/>
+            </linearGradient>
+          </defs>
+          <circle cx="12" cy="12" r="11" fill="url(#markGrad)"/>
+          <g fill="#fff">
+            <rect x="9.4" y="2.3" width="5.2" height="7.2" rx="1.7" transform="rotate(0 12 12)"/>
+            <rect x="9.4" y="2.3" width="5.2" height="7.2" rx="1.7" transform="rotate(120 12 12)"/>
+            <rect x="9.4" y="2.3" width="5.2" height="7.2" rx="1.7" transform="rotate(240 12 12)"/>
+          </g>
+        </svg>
+      </div>
+      Carousel
+    </div>
+    <div class="account-wrap">
+      <button class="account-btn" id="accountBtn" onclick="toggleAccountMenu()">Sign in</button>
+      <div class="account-menu" id="accountMenu"></div>
+    </div>
+  </header>
+
+  <div class="hero" id="hero">
+    <h1 id="heroTitle">Turn any idea<br>into a deck.</h1>
+    <p id="heroSub">Describe it below — Carousel drafts the outline, you refine it.</p>
+  </div>
+
+  <div class="chatlog" id="chatLog"></div>
+
+  <div class="composer">
+    <textarea id="topicInput" rows="1" placeholder="Ask for a deck — “investor pitch for a climate-tech startup”"></textarea>
+    <div class="attach-preview" id="attachPreview"></div>
+    <div class="type-chip-row" id="typeChipRow"></div>
+    <div class="composer-row">
+      <input type="file" id="imageFileInput" accept="image/*" style="display:none" onchange="handleImageFile(this.files[0])">
+      <button class="icon-btn" title="Attach an image" onclick="document.getElementById('imageFileInput').click()">+</button>
+      <div class="style-wrap">
+        <button class="icon-btn" title="Font & background" onclick="toggleStylePanel()">🎨</button>
+        <div class="style-panel" id="stylePanel">
+          <div class="style-group">
+            <label>Font</label>
+            <div class="style-opts" id="fontOpts">
+              <button class="style-opt selected" data-font="sans" onclick="setTheme('font','sans')">Sans</button>
+              <button class="style-opt" data-font="serif" onclick="setTheme('font','serif')">Serif</button>
+              <button class="style-opt" data-font="rounded" onclick="setTheme('font','rounded')">Rounded</button>
+            </div>
+          </div>
+          <div class="style-group">
+            <label>Slide background</label>
+            <div class="style-opts" id="bgOpts">
+              <button class="style-opt selected" data-bg="white" onclick="setTheme('bg','white')">White</button>
+              <button class="style-opt" data-bg="gray" onclick="setTheme('bg','gray')">Gray</button>
+              <button class="style-opt" data-bg="warm" onclick="setTheme('bg','warm')">Warm</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="pill-select gen-only" id="audienceWrap">
+        <select id="audienceSelect">
+          <option>General audience</option>
+          <option>Leadership</option>
+          <option>Clients</option>
+          <option>My team</option>
+          <option>Students</option>
+        </select>
+      </div>
+      <div class="pill-select gen-only" id="toneWrap">
+        <select id="toneSelect">
+          <option>Confident</option>
+          <option>Conversational</option>
+          <option>Formal</option>
+          <option>Punchy</option>
+        </select>
+      </div>
+      <div class="pill-select gen-only" id="countWrap">
+        <select id="countSelect">
+          <option>6 slides</option>
+          <option selected>8 slides</option>
+          <option>10 slides</option>
+          <option>12 slides</option>
+        </select>
+      </div>
+      <div class="spacer"></div>
+      <button class="generate-btn" id="goBtn" onclick="handleComposerSubmit()">Generate ↑</button>
+    </div>
+  </div>
+
+  <div class="quickstarts" id="quickstarts">
+    <button class="qs" onclick="selectContentType('slidedeck', this)">
+      <div class="ic" style="background:var(--orange)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><rect x="2" y="5" width="14" height="10" rx="2" fill="white" opacity=".55"/><rect x="7" y="9" width="15" height="10" rx="2" fill="white"/></svg></div><span>Slide deck</span>
+    </button>
+    <button class="qs" onclick="selectContentType('document', this)">
+      <div class="ic" style="background:var(--blue)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M5 3h9l5 5v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" fill="white"/><path d="M14 3v5h5z" fill="white" opacity=".5"/></svg></div><span>Document</span>
+    </button>
+    <button class="qs" onclick="selectContentType('infographic', this)">
+      <div class="ic" style="background:var(--purple)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 3a9 9 0 0 1 9 9h-9z" fill="white"/><path d="M12 12l6.36 6.36A9 9 0 0 1 12 21a9 9 0 1 1 0-18z" fill="white" opacity=".65"/></svg></div><span>Infographic</span>
+    </button>
+    <button class="qs" onclick="selectContentType('datatable', this)">
+      <div class="ic" style="background:var(--teal)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="8" height="5" rx="1" fill="white"/><rect x="13" y="3" width="8" height="5" rx="1" fill="white" opacity=".8"/><rect x="3" y="10" width="8" height="5" rx="1" fill="white" opacity=".8"/><rect x="13" y="10" width="8" height="5" rx="1" fill="white" opacity=".6"/><rect x="3" y="17" width="8" height="5" rx="1" fill="white" opacity=".6"/><rect x="13" y="17" width="8" height="5" rx="1" fill="white" opacity=".4"/></svg></div><span>Data table</span>
+    </button>
+  </div>
+
+  <div class="status-line" id="statusLine"></div>
+
+  <div class="results" id="results">
+    <div class="results-head">
+      <h2 id="deckTitleLabel">Untitled deck</h2>
+      <div class="count" id="deckCountLabel"></div>
+    </div>
+    <div class="disclaimer">AI-generated — Claude searches the web for factual claims where it can, but double-check any specific numbers, quotes, or figures before presenting.</div>
+    <div class="grid" id="grid"></div>
+
+    <div class="export-row">
+      <button class="btn primary" onclick="downloadPptx()">⬇ Download .pptx</button>
+      <button class="btn" onclick="openDrive()">↗ Convert to Google Slides</button>
+      <button class="btn" onclick="saveCurrentDeck()">💾 Save to account</button>
+      <div class="export-note">Download, then drop the file into Google Drive — it opens as a native, editable Slides file.</div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="signinOverlay" onclick="if(event.target===this) closeSignInModal();">
+  <div class="signin-modal">
+    <button class="close-x" onclick="closeSignInModal()">✕</button>
+    <h2>Sign in or sign up</h2>
+    <p>Save your decks here and pick up where you left off.</p>
+
+    <button class="oauth-btn" onclick="signInWithGoogle()">
+      <svg width="18" height="18" viewBox="0 0 18 18"><path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84c-.21 1.13-.84 2.09-1.8 2.73v2.27h2.91c1.7-1.57 2.69-3.88 2.69-6.64z"/><path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.91-2.27c-.81.54-1.84.86-3.05.86-2.35 0-4.34-1.58-5.05-3.71H.96v2.33C2.44 15.98 5.48 18 9 18z"/><path fill="#FBBC05" d="M3.95 10.7c-.18-.54-.28-1.11-.28-1.7s.1-1.16.28-1.7V4.97H.96A8.99 8.99 0 0 0 0 9c0 1.45.35 2.83.96 4.03l2.99-2.33z"/><path fill="#EA4335" d="M9 3.58c1.32 0 2.51.45 3.44 1.35l2.58-2.58C13.46.89 11.43 0 9 0 5.48 0 2.44 2.02.96 4.97l2.99 2.33C4.66 5.16 6.65 3.58 9 3.58z"/></svg>
+      Continue with Google
+    </button>
+    <button class="oauth-btn" onclick="showOAuthNote('Apple sign-in needs a paid Apple Developer account ($99/yr) to set up — not something free like Google/Firebase. Use \'More options\' below instead.')">
+      <svg width="15" height="18" viewBox="0 0 16 18" fill="#111114"><path d="M13.1 9.5c0-2 1.6-2.9 1.7-3-.9-1.4-2.4-1.6-2.9-1.6-1.2-.1-2.4.7-3 .7-.6 0-1.6-.7-2.6-.7-1.3 0-2.6.8-3.2 2-1.4 2.4-.4 6 1 8 .7 1 1.5 2.1 2.6 2 1-.1 1.4-.7 2.7-.7 1.3 0 1.6.7 2.7.6 1.1 0 1.8-1 2.5-2 .8-1.1 1.1-2.2 1.1-2.3-.1 0-2.1-.8-2.1-3.1zM10.9 3.3c.6-.7 1-1.7.9-2.7-.9.1-1.9.6-2.5 1.3-.5.6-1 1.6-.9 2.6 1 .1 1.9-.5 2.5-1.2z"/></svg>
+      Continue with Apple
+    </button>
+    <div class="oauth-note" id="oauthNote"></div>
+
+    <div class="signin-divider"><span>OR</span></div>
+
+    <button class="more-options-btn" onclick="toggleMoreOptions()">More options</button>
+    <div class="signin-form" id="signinFormWrap" style="display:none;">
+      <label>Email</label>
+      <input type="email" id="signinEmail" placeholder="you@example.com">
+      <label>Username</label>
+      <input type="text" id="signinUsername" placeholder="yourname">
+      <button class="btn primary" style="width:100%; margin-top:10px;" onclick="doSignIn()">Sign in</button>
+      <div class="signin-note">Stored only in this browser — no password, no verification email sent. This just labels your saved decks; it isn't a secure account system.</div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="decksOverlay" onclick="if(event.target===this) closeDecksOverlay();">
+  <div class="decks-panel">
+    <div class="decks-head">
+      <span>My Decks</span>
+      <button class="close-x" style="position:static; color:var(--ink);" onclick="closeDecksOverlay()">✕</button>
+    </div>
+    <div class="decks-list" id="decksList"></div>
+  </div>
+</div>
+
+<div class="overlay" id="overlay" onclick="if(event.target===this) closePreview();">
+  <div class="preview-panel">
+    <button class="close-x" onclick="closePreview()">✕</button>
+    <div class="screen" id="screen"></div>
+    <div class="preview-nav">
+      <button onclick="stepSlide(-1)">‹</button>
+      <div class="cnt" id="navCount">1 / 1</div>
+      <button onclick="stepSlide(1)">›</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let deck = null;
+let currentIndex = 0;
+let pendingImage = null; // {dataUrl, mime}
+let slideTheme = { font: 'sans', bg: 'white' };
+let currentLang = 'en-us';
+let profile = null; // {email, username, uid, photoURL} — set by Firebase Auth (Google) or the local fallback
+
+/* ---- Firebase (real Google sign-in) ---- */
+const firebaseConfig = {
+  apiKey: "AIzaSyDa2Y3mTJXY2W3tB5FR1Mj1IfnCk0tzMYU",
+  authDomain: "carousel-ca3d6.firebaseapp.com",
+  projectId: "carousel-ca3d6",
+  storageBucket: "carousel-ca3d6.firebasestorage.app",
+  messagingSenderId: "601962043890",
+  appId: "1:601962043890:web:59beb18c79037e3618336b",
+  measurementId: "G-6V1C5SMQWL"
+};
+let fbAuth = null;
+try{
+  firebase.initializeApp(firebaseConfig);
+  fbAuth = firebase.auth();
+  fbAuth.onAuthStateChanged(async (user)=>{
+    if(user){
+      profile = { email: user.email, username: user.displayName || (user.email ? user.email.split('@')[0] : 'user'), uid: user.uid, photoURL: user.photoURL || null };
+      try{ await window.storage.set('profile', JSON.stringify(profile), false); }catch(e){}
+    } else if(profile && !profile.uid){
+      /* keep local-only profile (from "More options") as-is — Firebase has nothing to say about it */
+    } else {
+      profile = null;
+    }
+    renderAccountButton();
+  });
+}catch(err){
+  console.error('Firebase init failed', err);
+}
+
+async function signInWithGoogle(){
+  if(!fbAuth){ showOAuthNote('Firebase failed to load — check your connection and try again.'); return; }
+  try{
+    const provider = new firebase.auth.GoogleAuthProvider();
+    await fbAuth.signInWithPopup(provider);
+    closeSignInModal();
+  }catch(err){
+    console.error(err);
+    let msg = err.message || 'Sign-in failed.';
+    if(err.code === 'auth/unauthorized-domain'){
+      msg = "This domain isn't authorized yet — go to Firebase → Authentication → Settings → Authorized domains and add it.";
+    } else if(err.code === 'auth/popup-blocked' || err.code === 'auth/popup-closed-by-user'){
+      msg = "The Google sign-in popup was blocked or closed — allow popups for this site and try again.";
+    }
+    showOAuthNote(msg);
+  }
+}
+
+/* ---- account / sign-in ---- */
+async function initProfile(){
+  try{
+    const res = await window.storage.get('profile', false);
+    if(res && res.value && !profile) profile = JSON.parse(res.value);
+  }catch(err){ /* no profile saved yet, or storage unavailable — that's fine */ }
+  renderAccountButton();
+}
+function toggleAccountMenu(){
+  if(!profile){ openSignInModal(); return; }
+  const menu = document.getElementById('accountMenu');
+  const opening = !menu.classList.contains('show');
+  closeNavMenu();
+  menu.classList.toggle('show', opening);
+  if(opening) renderAccountMenu();
+}
+function closeAccountMenu(){ document.getElementById('accountMenu').classList.remove('show'); }
+document.addEventListener('click', (e)=>{ if(!e.target.closest('.account-wrap')) closeAccountMenu(); });
+
+function renderAccountButton(){
+  document.getElementById('accountBtn').textContent = profile ? `👤 ${profile.username}` : 'Sign in';
+}
+function renderAccountMenu(){
+  const menu = document.getElementById('accountMenu');
+  if(!profile) return;
+  menu.innerHTML = `
+    <div class="account-info">${escapeHtml(profile.username)}<span>${escapeHtml(profile.email)}</span></div>
+    <button class="nav-item" onclick="openMyDecks()">📁 My Decks</button>
+    <button class="nav-item" onclick="signOut()">↩ Sign out</button>`;
+}
+
+/* ---- sign-in modal ---- */
+function openSignInModal(){
+  closeAccountMenu();
+  document.getElementById('signinOverlay').classList.add('show');
+  document.getElementById('signinFormWrap').style.display = 'none';
+  document.getElementById('oauthNote').classList.remove('show');
+  document.getElementById('signinEmail').value = '';
+  document.getElementById('signinUsername').value = '';
+}
+function closeSignInModal(){ document.getElementById('signinOverlay').classList.remove('show'); }
+function showOAuthNote(msg){
+  const note = document.getElementById('oauthNote');
+  note.textContent = msg;
+  note.classList.add('show');
+}
+function toggleMoreOptions(){
+  const wrap = document.getElementById('signinFormWrap');
+  wrap.style.display = (wrap.style.display === 'none') ? 'block' : 'none';
+}
+async function doSignIn(){
+  const email = document.getElementById('signinEmail').value.trim();
+  const username = document.getElementById('signinUsername').value.trim();
+  if(!email || !username) return;
+  profile = { email, username };
+  try{ await window.storage.set('profile', JSON.stringify(profile), false); }
+  catch(err){ console.error('could not persist profile', err); }
+  renderAccountButton();
+  closeSignInModal();
+}
+async function signOut(){
+  if(fbAuth){ try{ await fbAuth.signOut(); }catch(err){ console.error(err); } }
+  profile = null;
+  try{ await window.storage.delete('profile', false); }catch(err){ /* nothing to delete */ }
+  renderAccountButton();
+  closeAccountMenu();
+}
+
+/* ---- save / load decks ---- */
+async function saveCurrentDeck(){
+  if(!deck) return;
+  if(!profile){ toggleAccountMenu(); return; }
+  const status = document.getElementById('statusLine');
+  try{
+    const key = `deck:${Date.now()}`;
+    const payload = JSON.stringify({ ...deck, savedAt: new Date().toISOString(), savedBy: profile.username });
+    await window.storage.set(key, payload, false);
+    pushLog('ai', `Saved "${deck.deckTitle || 'Untitled deck'}" to your account.`);
+  }catch(err){
+    console.error(err);
+    status.textContent = "Couldn't save that — try again?";
+  }
+}
+async function openMyDecks(){
+  closeAccountMenu();
+  document.getElementById('decksOverlay').classList.add('show');
+  const listEl = document.getElementById('decksList');
+  listEl.innerHTML = '<div class="decks-empty">Loading…</div>';
+  try{
+    const res = await window.storage.list('deck:', false);
+    const keys = (res && res.keys) || [];
+    if(!keys.length){ listEl.innerHTML = '<div class="decks-empty">No saved decks yet.</div>'; return; }
+    const items = (await Promise.all(keys.map(async k=>{
+      try{ const r = await window.storage.get(k, false); return { key:k, data: JSON.parse(r.value) }; }
+      catch(e){ return null; }
+    }))).filter(Boolean).sort((a,b)=> (b.data.savedAt||'').localeCompare(a.data.savedAt||''));
+    if(!items.length){ listEl.innerHTML = '<div class="decks-empty">No saved decks yet.</div>'; return; }
+    listEl.innerHTML = items.map(it => `
+      <div class="deck-row">
+        <div class="deck-row-info">
+          <div class="deck-row-title">${escapeHtml(it.data.deckTitle || 'Untitled deck')}</div>
+          <div class="deck-row-meta">${(it.data.slides||[]).length} slides${it.data.savedAt ? ' · ' + new Date(it.data.savedAt).toLocaleDateString() : ''}</div>
+        </div>
+        <button class="btn" onclick="loadSavedDeck('${it.key}')">Open</button>
+        <button class="icon-btn" title="Delete" onclick="deleteSavedDeck('${it.key}')">🗑</button>
+      </div>`).join('');
+  }catch(err){
+    console.error(err);
+    listEl.innerHTML = '<div class="decks-empty">Could not load your decks.</div>';
+  }
+}
+function closeDecksOverlay(){ document.getElementById('decksOverlay').classList.remove('show'); }
+async function loadSavedDeck(key){
+  try{
+    const r = await window.storage.get(key, false);
+    deck = JSON.parse(r.value);
+    currentIndex = 0;
+    mountResults();
+    closeDecksOverlay();
+  }catch(err){ console.error(err); }
+}
+async function deleteSavedDeck(key){
+  try{ await window.storage.delete(key, false); openMyDecks(); }
+  catch(err){ console.error(err); }
+}
+
+/* ---- nav menu ---- */
+function toggleNavMenu(){ closeAccountMenu(); document.getElementById('navMenu').classList.toggle('show'); }
+function closeNavMenu(){
+  document.getElementById('navMenu').classList.remove('show');
+  document.getElementById('navSettingsSub').classList.remove('show');
+}
+function toggleSettingsSub(){ document.getElementById('navSettingsSub').classList.toggle('show'); }
+function goHome(){ window.scrollTo({top:0, behavior:'smooth'}); closeNavMenu(); }
+function goBuilder(){
+  const target = deck ? document.getElementById('results') : document.querySelector('.composer');
+  if(target) target.scrollIntoView({behavior:'smooth', block:'start'});
+  closeNavMenu();
+}
+document.addEventListener('click', (e)=>{
+  if(!e.target.closest('.nav-wrap')) closeNavMenu();
+});
+
+/* ---- language ---- */
+const TRANSLATIONS = {
+  'en-us': {
+    heroTitle:'Turn any idea<br>into a deck.',
+    heroSub:'Describe it below — Carousel drafts the outline, you refine it.',
+    topicPlaceholder:'Ask for a deck — “investor pitch for a climate-tech startup”',
+    revisePlaceholder:'Ask for a change, or paste a photo…',
+    generateBtn:'Generate ↑', sendBtn:'Send ↑',
+    menuHome:'Home', menuBuilder:'Builder', menuSettings:'Settings', languageLabel:'Language'
+  },
+  'en-gb': {
+    heroTitle:'Turn any idea<br>into a deck.',
+    heroSub:'Pop it in below — Carousel drafts the outline, you polish it up.',
+    topicPlaceholder:'Ask for a deck — “investor pitch for a climate-tech startup”',
+    revisePlaceholder:'Ask for a change, or paste a photo…',
+    generateBtn:'Generate ↑', sendBtn:'Send ↑',
+    menuHome:'Home', menuBuilder:'Builder', menuSettings:'Settings', languageLabel:'Language'
+  },
+  'ja': {
+    heroTitle:'どんなアイデアも<br>スライドに。',
+    heroSub:'下に入力するだけ。Carouselがアウトラインを作成するので、あとは仕上げるだけです。',
+    topicPlaceholder:'デッキの内容を入力 —「気候テック系スタートアップの投資家向けピッチ」',
+    revisePlaceholder:'変更点を伝えるか、写真を貼り付け…',
+    generateBtn:'生成する ↑', sendBtn:'送信 ↑',
+    menuHome:'ホーム', menuBuilder:'ビルダー', menuSettings:'設定', languageLabel:'言語'
+  },
+  'genz': {
+    heroTitle:'take any idea,<br>make it slide fr fr.',
+    heroSub:'type it below, no cap — Carousel cooks up the outline, you just gotta glaze it up after 💅',
+    topicPlaceholder:'spill the tea — “pitch deck for a climate startup, make it bussin”',
+    revisePlaceholder:'lmk what to switch up, or drop a pic…',
+    generateBtn:"let's gooo ↑", sendBtn:'send it ↑',
+    menuHome:'home base', menuBuilder:'the lab', menuSettings:'vibe check', languageLabel:'pick ur fighter'
+  }
+};
+
+function applyLanguage(lang){
+  currentLang = lang;
+  const t = TRANSLATIONS[lang];
+  document.getElementById('heroTitle').innerHTML = t.heroTitle;
+  document.getElementById('heroSub').textContent = t.heroSub;
+  document.getElementById('topicInput').placeholder = deck ? t.revisePlaceholder : t.topicPlaceholder;
+  document.getElementById('menuHomeLabel').textContent = t.menuHome;
+  document.getElementById('menuBuilderLabel').textContent = t.menuBuilder;
+  document.getElementById('menuSettingsLabel').textContent = t.menuSettings;
+  document.getElementById('languageLabelText').textContent = t.languageLabel;
+  document.querySelectorAll('.nav-lang-opt').forEach(b => b.classList.toggle('active', b.dataset.lang === lang));
+  updateGoBtnLabel();
+  closeNavMenu();
+}
+function updateGoBtnLabel(){
+  const btn = document.getElementById('goBtn');
+  if(!btn || btn.disabled) return;
+  const t = TRANSLATIONS[currentLang];
+  btn.textContent = deck ? t.sendBtn : t.generateBtn;
+}
+const ACCENTS = ['#FF6B35', '#3B82F6', '#8B5CF6', '#12A594'];
+function accentFor(i){
+  if(deck && deck.contentType === 'document') return ACCENTS[0];
+  return ACCENTS[i % ACCENTS.length];
+}
+
+/* ---- per-content-type canvas shape: ratio (for CSS), reference px size (for thumbnail scaling), EMU size (for pptx) ---- */
+const ASPECT_PROFILES = {
+  slidedeck:   { mode:'wide', ratio:'16/9', refW:960, refH:540,  emuW:12192000, emuH:6858000, sldSzType:'screen16x9' },
+  datatable:   { mode:'wide', ratio:'16/9', refW:960, refH:540,  emuW:12192000, emuH:6858000, sldSzType:'screen16x9' },
+  document:    { mode:'tall', ratio:'3/4',  refW:720, refH:960,  emuW:6858000,  emuH:9144000, sldSzType:'custom' },
+  infographic: { mode:'tall', ratio:'9/20', refW:480, refH:1067, emuW:5486400, emuH:12192000, sldSzType:'custom' }
+};
+function profileFor(deckObj){
+  return ASPECT_PROFILES[(deckObj && deckObj.contentType) || 'slidedeck'];
+}
+
+const FONT_STACKS = {
+  sans:    { ui: "'Inter',sans-serif",   pptx: 'Calibri' },
+  serif:   { ui: "'Fraunces',serif",     pptx: 'Georgia' },
+  rounded: { ui: "'Poppins',sans-serif", pptx: 'Trebuchet MS' }
+};
+const BG_MODES = {
+  white: { bg: '#FFFFFF', card: '#F7F7F8' },
+  gray:  { bg: '#EBEBEF', card: '#E1E1E6' },
+  warm:  { bg: '#F6F1EA', card: '#EDE5D6' }
+};
+
+function toggleStylePanel(){
+  document.getElementById('stylePanel').classList.toggle('show');
+}
+function setTheme(key, value){
+  slideTheme[key] = value;
+  document.querySelectorAll(`#${key==='font'?'fontOpts':'bgOpts'} .style-opt`).forEach(b=>{
+    b.classList.toggle('selected', b.dataset[key] === value);
+  });
+  if(deck){ renderGrid(); if(document.getElementById('overlay').classList.contains('show')) renderScreen(); }
+}
+document.addEventListener('click', (e)=>{
+  const panel = document.getElementById('stylePanel');
+  if(panel && panel.classList.contains('show') && !e.target.closest('.style-wrap')) panel.classList.remove('show');
+});
+
+function hexToRgba(hex, alpha){
+  const h = hex.replace('#','');
+  const r = parseInt(h.substring(0,2),16), g = parseInt(h.substring(2,4),16), b = parseInt(h.substring(4,6),16);
+  return `rgba(${r},${g},${b},${alpha})`;
+}
+
+/* ---- image attach (paste or file picker) ---- */
+function setPendingImage(dataUrl){
+  const mime = (dataUrl.match(/^data:([^;]+);/)||[])[1] || 'image/jpeg';
+  pendingImage = { dataUrl, mime };
+  const preview = document.getElementById('attachPreview');
+  preview.classList.add('show');
+  preview.innerHTML = `<div class="attach-chip"><img src="${dataUrl}"><span>Photo attached</span><button onclick="clearPendingImage()">✕</button></div>`;
+}
+function clearPendingImage(){
+  pendingImage = null;
+  const preview = document.getElementById('attachPreview');
+  preview.classList.remove('show');
+  preview.innerHTML = '';
+}
+function handleImageFile(file){
+  if(!file || !file.type.startsWith('image/')) return;
+  const reader = new FileReader();
+  reader.onload = () => setPendingImage(reader.result);
+  reader.readAsDataURL(file);
+}
+function handlePaste(e){
+  const items = (e.clipboardData || {}).items || [];
+  for(const item of items){
+    if(item.type && item.type.startsWith('image/')){
+      const file = item.getAsFile();
+      if(file){ e.preventDefault(); handleImageFile(file); }
+      return;
+    }
+  }
+}
+
+/* small icon glyph set used inside icon-grid cards */
+const GLYPHS = [
+  '<path d="M9 16.2l-3.5-3.5L4 14.2l5 5 11-11-1.5-1.5z"/>',
+  '<path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/><rect x="9" y="19" width="6" height="1.6" rx="0.5"/><rect x="10" y="21.2" width="4" height="1.4" rx="0.5"/>',
+  '<circle cx="12" cy="12" r="9" fill="none" stroke="white" stroke-width="2"/><circle cx="12" cy="12" r="4.5" fill="white"/>',
+  '<path d="M12 2l2.6 6.6L21 9.2l-5 4.6L17.4 21 12 17.3 6.6 21 8 13.8 3 9.2l6.4-.6z"/>',
+  '<path d="M12 2l7 3v6c0 5-3 8.5-7 11-4-2.5-7-6-7-11V5z"/>',
+  '<path d="M5 2h1.6v20H5z"/><path d="M6.6 3h11l-2.5 4 2.5 4h-11z"/>',
+  '<path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/>',
+  '<rect x="4" y="12" width="4" height="8" rx="1" opacity=".6"/><rect x="10" y="7" width="4" height="13" rx="1" opacity=".85"/><rect x="16" y="3" width="4" height="17" rx="1"/>'
+];
+function glyph(i){ return `<svg width="16" height="16" viewBox="0 0 24 24" fill="white">${GLYPHS[i % GLYPHS.length]}</svg>`; }
+
+function init(){
+  const ta = document.getElementById('topicInput');
+  ta.addEventListener('input', ()=>{ ta.style.height='auto'; ta.style.height=ta.scrollHeight+'px'; });
+  ta.addEventListener('keydown', (e)=>{ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); handleComposerSubmit(); } });
+  ta.addEventListener('paste', handlePaste);
+}
+init();
+initProfile();
+
+function handleComposerSubmit(){
+  if(!deck){ generateDeck(); } else { reviseDeck(); }
+}
+
+function quickFill(text){
+  const ta = document.getElementById('topicInput');
+  ta.value = text;
+  ta.dispatchEvent(new Event('input'));
+  ta.focus();
+}
+
+/* ---- content-type toggle (attaches to the prompt, doesn't overwrite it) ---- */
+let selectedContentType = null;
+const CONTENT_TYPE_LABELS = { slidedeck:'Slide deck', document:'Document', infographic:'Infographic', datatable:'Data table' };
+const CONTENT_TYPE_HINTS = {
+  slidedeck: '',
+  document: 'Format preference: this should read like a structured report — favor clear "content" bullet slides and occasional "stats"/"comparison" slides over heavy decoration; prioritize clarity and information density. Each page is a tall portrait shape, not widescreen.',
+  infographic: 'Format preference: make this maximally visual and infographic-style — favor "icons", "stats", and "process" slides almost exclusively, minimal plain "content" bullets. Each panel is a narrow, tall vertical shape — like a single stacked section of a long infographic poster — so keep each one focused on ONE small idea rather than cramming in a wide layout.',
+  datatable: 'Format preference: this is data-heavy — favor "stats" and "comparison" slides throughout to surface numbers, metrics, and side-by-side data wherever possible.'
+};
+const COUNT_MODE = { slidedeck:'fixed', datatable:'fixed', document:'auto', infographic:'auto' };
+const AUTO_COUNT_GUIDANCE = {
+  document: 'Slide count: decide the right number of pages yourself — typically 3 to 6. Do not pad or split content unnecessarily; each page should be dense with real substance.',
+  infographic: 'Slide count: decide the right number of narrow vertical panels yourself — typically 6 to 10 small, focused sections. Infographics work best as many bite-sized panels, not a few crowded ones.'
+};
+function selectContentType(type, btn){
+  if(selectedContentType === type){ clearContentType(); return; }
+  selectedContentType = type;
+  document.querySelectorAll('.qs').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  renderTypeChip();
+  updateCountVisibility();
+  document.getElementById('topicInput').focus();
+}
+function clearContentType(){
+  selectedContentType = null;
+  document.querySelectorAll('.qs').forEach(b => b.classList.remove('selected'));
+  renderTypeChip();
+  updateCountVisibility();
+}
+function updateCountVisibility(){
+  const mode = COUNT_MODE[selectedContentType || 'slidedeck'];
+  const wrap = document.getElementById('countWrap');
+  if(wrap) wrap.style.display = (mode === 'auto') ? 'none' : '';
+}
+function renderTypeChip(){
+  const row = document.getElementById('typeChipRow');
+  if(!selectedContentType){ row.classList.remove('show'); row.innerHTML = ''; return; }
+  row.classList.add('show');
+  row.innerHTML = `<div class="type-chip">${CONTENT_TYPE_LABELS[selectedContentType]}<button onclick="clearContentType()">✕</button></div>`;
+}
+
+function escapeHtml(str){
+  return String(str).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+/* ============== GENERATION ============== */
+async function callClaude(userContent, systemPrompt, useSearch, isRetry){
+  const body = {
+    model:'claude-sonnet-4-6',
+    max_tokens: 3800,
+    system: systemPrompt,
+    messages:[{role:'user', content:userContent}]
+  };
+  if(useSearch){
+    body.tools = [{ type:'web_search_20250305', name:'web_search' }];
+  }
+  const resp = await fetch('https://api.anthropic.com/v1/messages', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify(body)
+  });
+  const data = await resp.json();
+  let text = (data.content || []).map(b => b.text || '').join('').trim();
+  text = text.replace(/^```json\s*/i,'').replace(/^```\s*/,'').replace(/```\s*$/,'').trim();
+  const firstBrace = text.indexOf('{');
+  const lastBrace = text.lastIndexOf('}');
+  if(firstBrace > 0) text = text.slice(firstBrace, lastBrace+1);
+  try{
+    return JSON.parse(text);
+  }catch(err){
+    console.error('JSON parse failed. Raw model response was:', text);
+    if(!isRetry){
+      const nudge = userContent + '\n\nIMPORTANT: your previous response was not valid JSON (it contained explanation text). Respond with ONLY the raw JSON object this time — no words before or after it, no markdown fences.';
+      return callClaude(nudge, systemPrompt, useSearch, true);
+    }
+    throw err;
+  }
+}
+
+const SCHEMA_SYS = `You write structured, VISUALLY RICH slide-deck outlines — like a professional designer's infographic deck, not a bullet-point memo. You have a web_search tool: if the topic involves real, checkable facts (a company, a market, a statistic, a historical event), search first and ground specific claims and numbers in what you find. After any searching, respond with ONLY raw JSON as your final message, no markdown fences, no commentary. Follow the schema EXACTLY — use these exact field names, do not rename or nest them differently:
+
+{"deckTitle": string, "slides": [
+  {"type":"title","kicker":string,"title":string,"subtitle":string},
+  {"type":"icons","kicker":string,"title":string,"items":[{"label":string (2-4 words),"description":string (under 10 words)}] (exactly 3 or 4 items)},
+  {"type":"comparison","kicker":string,"title":string,"leftLabel":string (1-2 words),"leftPoints":[string,...] (2-4, under 8 words each),"rightLabel":string (1-2 words),"rightPoints":[string,...] (2-4, under 8 words each)},
+  {"type":"stats","kicker":string,"title":string,"stats":[{"number":string (short, e.g. "3x","72%","$4.2M"),"label":string (under 6 words)}] (exactly 3)},
+  {"type":"process","kicker":string,"title":string,"steps":[{"label":string (under 5 words)}] (3 to 5 steps, in order)},
+  {"type":"content","kicker":string,"title":string,"bullets":[string,...] (3-5 items, under 14 words each)},
+  {"type":"section","title":string},
+  {"type":"quote","quote":string,"attribution":string}
+]}
+
+Rules:
+- First slide is always "title".
+- Every field listed for a slide's type is REQUIRED and must be non-empty — a "process" slide with no step labels, or an "icons" slide with no item labels, is invalid output. Double-check every "label"/"description"/"number" field is actually filled in before responding.
+- NEVER invent a specific, authoritative-sounding statistic (a precise percentage, dollar figure, or count) that you have not either (a) found via web_search, or (b) been given directly by the user. If you want a "stats" slide but have no real number, use a clearly qualitative or rounded illustrative label instead (e.g. "Faster onboarding" rather than a fabricated "73%"), or use a different slide type. Fabricated precise numbers are a serious error.
+- STRONGLY PREFER the rich visual types — "icons", "comparison", "stats", "process" — over "content". Only use plain "content" bullets when the material genuinely doesn't fit any richer shape (rare — aim for at most 1-2 "content" slides in the whole deck).
+- Use "comparison" for any before/after, us/them, old-way/new-way, pros/cons material.
+- Use "stats" whenever there are metrics, numbers, or results to highlight — but only real or user-supplied ones (see rule above).
+- Use "process" for any sequence, roadmap, steps, or timeline.
+- Use "icons" for feature lists, benefits, principles, or pillars.
+- Use "section" sparingly (0-2 times) as act breaks. Use "quote" at most once, only if a strong pull-quote fits naturally.
+- If given an exact slide count, match it exactly. If given a range or "decide yourself" guidance instead, pick the best count within that guidance — don't default to a fixed number regardless of instruction.
+- Keep every string short — this is a slide, not a paragraph.`;
+
+
+function pushLog(role, text){
+  const log = document.getElementById('chatLog');
+  const turn = document.createElement('div');
+  turn.className = 'log-turn';
+  if(role === 'user'){
+    turn.innerHTML = `<div class="log-user">${escapeHtml(text)}</div>`;
+  } else {
+    turn.innerHTML = `<div class="log-ai"><span class="check">✓</span><span>${escapeHtml(text)}</span></div>`;
+  }
+  log.appendChild(turn);
+  turn.scrollIntoView({behavior:'smooth', block:'end'});
+}
+
+async function generateDeck(){
+  const topic = document.getElementById('topicInput').value.trim();
+  const status = document.getElementById('statusLine');
+  if(!topic){ status.textContent = 'Type what the deck is about first.'; return; }
+
+  const btn = document.getElementById('goBtn');
+  btn.disabled = true; btn.textContent = 'Drafting…';
+  const frames = ['Drafting outline…','Designing layouts…','Laying out slides…'];
+  let fi=0; status.textContent = frames[0];
+  const timer = setInterval(()=>{ fi=(fi+1)%frames.length; status.textContent = frames[fi]; }, 1300);
+  const attachedImage = pendingImage;
+
+  try{
+    const audience = document.getElementById('audienceSelect').value;
+    const tone = document.getElementById('toneSelect').value;
+    const activeType = selectedContentType || 'slidedeck';
+    const countMode = COUNT_MODE[activeType];
+    const countLine = countMode === 'auto'
+      ? AUTO_COUNT_GUIDANCE[activeType]
+      : `Slide count: ${document.getElementById('countSelect').value.replace(' slides','')}`;
+    const typeHint = CONTENT_TYPE_HINTS[activeType];
+    const photoNote = attachedImage ? '\n(Note: the user attached a photo. The app places it directly onto the cover slide automatically — you do not receive or need to describe the image. Ignore any "use this photo" phrasing and just write the deck content for the topic itself.)' : '';
+    const userContent = `Topic: ${topic}\nAudience: ${audience}\nTone: ${tone}\n${countLine}${typeHint ? '\n' + typeHint : ''}${photoNote}`;
+    const parsed = await callClaude(userContent, SCHEMA_SYS, true);
+    if(!parsed.slides || !parsed.slides.length) throw new Error('empty deck');
+    deck = parsed;
+    deck.contentType = activeType;
+    currentIndex = 0;
+    if(attachedImage) deck.slides[0].photoUrl = attachedImage.dataUrl;
+    mountResults();
+    pushLog('user', selectedContentType ? `[${CONTENT_TYPE_LABELS[selectedContentType]}] ${topic}` : topic);
+    const suffix = attachedImage ? ', and added your photo to the cover.' : '.';
+    pushLog('ai', `Done — drafted ${deck.slides.length} slides${suffix}`);
+    status.textContent = '';
+    document.getElementById('topicInput').value = '';
+    clearPendingImage();
+  }catch(err){
+    console.error(err);
+    status.textContent = "Something didn't land — try again?";
+  }finally{
+    clearInterval(timer);
+    btn.disabled = false; updateGoBtnLabel();
+  }
+}
+
+async function reviseDeck(){
+  const input = document.getElementById('topicInput');
+  const instruction = input.value.trim();
+  const attachedImage = pendingImage;
+  if(!instruction && !attachedImage) return;
+
+  const btn = document.getElementById('goBtn');
+  const status = document.getElementById('statusLine');
+  pushLog('user', instruction || '(photo attached)');
+  input.value = '';
+  input.style.height = 'auto';
+
+  try{
+    if(instruction){
+      btn.disabled = true; btn.textContent = 'Revising…';
+      status.textContent = 'Revising…';
+      const priorContentType = deck.contentType;
+      const userContent = `Current deck JSON:\n${JSON.stringify(deck)}\n\nRequested change: ${instruction}\n\nApply the change and return the FULL updated deck as JSON in the same schema, plus one extra top-level field: "changeSummary" — a short (under 12 words), past-tense, specific description of exactly what you changed (e.g. "Added a pricing slide before the close." or "Shortened the bullets on slide 3.").${attachedImage ? '\n(Note: the user also attached a photo. The app places it directly onto the current slide automatically — you do not receive or need to describe the image. Ignore any "use this photo" phrasing; just apply the text change above.)' : ''}`;
+      const parsed = await callClaude(userContent, SCHEMA_SYS, true);
+      if(!parsed.slides || !parsed.slides.length) throw new Error('empty deck');
+      deck = parsed;
+      deck.contentType = priorContentType;
+      currentIndex = Math.min(currentIndex, deck.slides.length-1);
+    }
+    let photoNote = '';
+    if(attachedImage){
+      deck.slides[currentIndex].photoUrl = attachedImage.dataUrl;
+      photoNote = ` Added your photo to slide ${currentIndex+1}.`;
+    }
+    mountResults();
+    pushLog('ai', (deck.changeSummary ? deck.changeSummary : (instruction ? `Updated — ${deck.slides.length} slides now.` : 'Done.')) + photoNote);
+    status.textContent = '';
+    clearPendingImage();
+  }catch(err){
+    console.error(err);
+    const styleHint = /\b(font|colou?r|background|theme|palette|style)\b/i.test(instruction);
+    pushLog('ai', styleHint ? "That's a font/background change — use the 🎨 button next to the input, it applies instantly." : "Couldn't apply that — try rephrasing?");
+    status.textContent = '';
+  }finally{
+    btn.disabled = false; updateGoBtnLabel();
+  }
+}
+
+/* ============== RESULTS RENDERING ============== */
+function mountResults(){
+  document.getElementById('hero').style.display = 'none';
+  document.getElementById('quickstarts').style.display = 'none';
+  document.getElementById('results').classList.add('show');
+  document.getElementById('deckTitleLabel').textContent = deck.deckTitle || 'Untitled deck';
+  document.getElementById('deckCountLabel').textContent = `${deck.slides.length} slides · 16:9`;
+  document.getElementById('topicInput').placeholder = TRANSLATIONS[currentLang].revisePlaceholder;
+  updateGoBtnLabel();
+  document.querySelectorAll('.gen-only').forEach(el => el.style.display = 'none');
+  renderGrid();
+}
+
+function textOf(v, ...keys){
+  if(v == null) return '';
+  if(typeof v === 'string') return v;
+  for(const k of keys){ if(v[k]) return v[k]; }
+  return '';
+}
+
+const TINTS = {'#FF6B35':'#FFF1EA', '#3B82F6':'#EAF1FF', '#8B5CF6':'#F3EEFF', '#12A594':'#E8F9F6'};
+
+function skinFor(s, index){
+  if(deck && deck.contentType === 'document') return 'light';
+  if(s.type === 'title' || s.type === 'section') return 'bold';
+  if(s.type === 'quote') return 'tint';
+  return (index % 2 === 0) ? 'light' : 'tint';
+}
+
+function skinVars(skin, accent){
+  if(skin === 'bold') return { bg: accent, text: '#FFFFFF', muted: 'rgba(255,255,255,0.75)', card: 'rgba(255,255,255,0.16)', kicker: 'rgba(255,255,255,0.85)', showTopbar:false };
+  if(skin === 'tint') return { bg: TINTS[accent] || '#F7F7F8', text: '#111114', muted: '#75757F', card: '#FFFFFF', kicker: accent, showTopbar:true };
+  const bgMode = BG_MODES[slideTheme.bg] || BG_MODES.white;
+  return { bg: bgMode.bg, text: '#111114', muted: '#75757F', card: bgMode.card, kicker: accent, showTopbar:true };
+}
+
+function computeSkin(s, index){
+  const accent = accentFor(index);
+  const skin = skinFor(s, index);
+  let v = skinVars(skin, accent);
+  let bgStyle = `background:${v.bg};`;
+  const usesPhoto = !!s.photoUrl;
+  if(usesPhoto){
+    const overlay = hexToRgba(accent, 0.55);
+    bgStyle = `background-image: linear-gradient(160deg, ${overlay}, rgba(17,17,20,0.6)), url('${s.photoUrl}'); background-size:cover; background-position:center;`;
+    v = { text:'#FFFFFF', muted:'rgba(255,255,255,0.85)', kicker:'rgba(255,255,255,0.9)', card:'rgba(255,255,255,0.18)', showTopbar:false };
+  }
+  const fontFamily = FONT_STACKS[slideTheme.font].ui;
+  return { accent, v, styleAttr: `--accent:${accent}; ${bgStyle} color:${v.text}; font-family:${fontFamily};` };
+}
+
+function slideBodyHTML(s, index, accent, v){
+  if(s.type === 'title'){
+  return `<div class="kicker" style="color:${v.kicker}">${escapeHtml(s.kicker||'')}</div>
+      <h3>${escapeHtml(s.title||'')}</h3>
+      <div class="subtitle" style="color:${v.muted}">${escapeHtml(s.subtitle||'')}</div>`;
+
+  } else if(s.type === 'section'){
+    return `<div class="actlabel" style="color:${v.kicker}">Act ${String(index+1).padStart(2,'0')}</div><h3>${escapeHtml(s.title||'')}</h3>`;
+
+  } else if(s.type === 'quote'){
+    return `<div class="quote">&ldquo;${escapeHtml(s.quote||'')}&rdquo;</div><div class="attribution" style="color:${v.muted}">— ${escapeHtml(s.attribution||'')}</div>`;
+
+  } else if(s.type === 'icons'){
+    return `<div class="kicker" style="color:${v.kicker}">${escapeHtml(s.kicker||'')}</div>
+      <h3>${escapeHtml(s.title||'')}</h3>
+      <div class="icon-grid-wrap">
+        ${(s.items||[]).map((it,idx)=>`<div class="icon-card" style="background:${v.card}">
+            <div class="ic" style="background:${accentFor(idx)}">${glyph(idx)}</div>
+            <div class="lbl">${escapeHtml(textOf(it,'label','title','name'))}</div>
+            <div class="desc" style="color:${v.muted}">${escapeHtml(textOf(it,'description','desc','text'))}</div>
+          </div>`).join('')}
+      </div>`;
+
+  } else if(s.type === 'comparison'){
+    const leftColor = '#FF6B35', rightColor = '#3B82F6';
+    return `<div class="kicker" style="color:${v.kicker}">${escapeHtml(s.kicker||'')}</div>
+      <h3>${escapeHtml(s.title||'')}</h3>
+      <div class="cmp-wrap">
+        <div class="cmp-col" style="background:${v.card}">
+          <div class="cmp-head" style="color:${leftColor}; border-color:${leftColor}">${escapeHtml(s.leftLabel||'Before')}</div>
+          <ul>${(s.leftPoints||[]).map(p=>`<li>${escapeHtml(p)}</li>`).join('')}</ul>
+        </div>
+        <div class="cmp-col" style="background:${v.card}">
+          <div class="cmp-head" style="color:${rightColor}; border-color:${rightColor}">${escapeHtml(s.rightLabel||'After')}</div>
+          <ul>${(s.rightPoints||[]).map(p=>`<li>${escapeHtml(p)}</li>`).join('')}</ul>
+        </div>
+      </div>`;
+
+  } else if(s.type === 'stats'){
+    return `<div class="kicker" style="color:${v.kicker}">${escapeHtml(s.kicker||'')}</div>
+      <h3>${escapeHtml(s.title||'')}</h3>
+      <div class="stats-wrap">
+        ${(s.stats||[]).map((st,idx)=>`<div class="stat-block">
+            <div class="stat-num" style="color:${accentFor(idx)}">${escapeHtml(textOf(st,'number','value','stat'))}</div>
+            <div class="stat-label" style="color:${v.muted}">${escapeHtml(textOf(st,'label','title','name'))}</div>
+          </div>`).join('')}
+      </div>`;
+
+  } else if(s.type === 'process'){
+    return `<div class="kicker" style="color:${v.kicker}">${escapeHtml(s.kicker||'')}</div>
+      <h3>${escapeHtml(s.title||'')}</h3>
+      <div class="process-wrap">
+        <div class="process-line"></div>
+        ${(s.steps||[]).map((st,idx)=>`<div class="step">
+            <div class="step-circle" style="background:${accent}">${idx+1}</div>
+            <div class="step-label">${escapeHtml(textOf(st,'label','title','name','text'))}</div>
+          </div>`).join('')}
+      </div>`;
+
+  } else {
+    return `<div class="kicker" style="color:${v.kicker}">${escapeHtml(s.kicker||'')}</div>
+      <h3>${escapeHtml(s.title||'')}</h3>
+      <ul class="plain">${(s.bullets||[]).map(b=>`<li>${escapeHtml(b)}</li>`).join('')}</ul>`;
+  }
+}
+
+function slideHTML(s, index){
+  const { accent, v } = computeSkin(s, index);
+  const centered = (s.type === 'section' || s.type === 'quote');
+  return `${v.showTopbar ? `<div class="topbar" style="background:${accent}"></div>` : ''}
+    <div class="screen-inner${centered ? ' center-txt' : ''}">${slideBodyHTML(s, index, accent, v)}</div>
+    <div class="num" style="color:${v.muted}">${String(index+1).padStart(2,'0')} / ${String(deck.slides.length).padStart(2,'0')}</div>`;
+}
+
+function screenStyleAttr(s, index){
+  return computeSkin(s, index).styleAttr;
+}
+
+function rescaleThumbs(){
+  const profile = profileFor(deck);
+  document.querySelectorAll('.thumb-wrap').forEach(wrap=>{
+    const inner = wrap.querySelector('.screen');
+    if(!inner) return;
+    inner.style.transform = `scale(${wrap.clientWidth/profile.refW})`;
+  });
+}
+let rescaleTimer;
+window.addEventListener('resize', ()=>{ clearTimeout(rescaleTimer); rescaleTimer = setTimeout(rescaleThumbs, 120); });
+
+function renderGrid(){
+  const grid = document.getElementById('grid');
+  grid.innerHTML = '';
+  const profile = profileFor(deck);
+  deck.slides.forEach((s,i)=>{
+    const accent = accentFor(i);
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.onclick = () => openPreview(i);
+    card.innerHTML = `<div class="thumb-wrap" style="aspect-ratio:${profile.ratio}"><div class="screen" style="width:${profile.refW}px; height:${profile.refH}px; ${screenStyleAttr(s,i)}">${slideHTML(s, i)}</div></div>
+      <div class="card-foot">
+        <span class="badge" style="background:${accent}">${String(i+1).padStart(2,'0')}</span>
+        <span class="ctype">${s.type}</span>
+      </div>`;
+    grid.appendChild(card);
+  });
+  requestAnimationFrame(rescaleThumbs);
+}
+
+function openPreview(i){
+  currentIndex = i;
+  document.getElementById('overlay').classList.add('show');
+  renderScreen();
+}
+function closePreview(){ document.getElementById('overlay').classList.remove('show'); }
+function stepSlide(dir){
+  if(!deck) return;
+  currentIndex = Math.min(deck.slides.length-1, Math.max(0, currentIndex+dir));
+  renderScreen();
+}
+
+function renderScreen(){
+  const s = deck.slides[currentIndex];
+  const profile = profileFor(deck);
+  const screen = document.getElementById('screen');
+  screen.className = 'screen';
+  const sizing = profile.mode === 'tall'
+    ? `aspect-ratio:${profile.ratio}; height:min(78vh, ${profile.refH}px); width:auto; max-width:100%;`
+    : `aspect-ratio:${profile.ratio}; width:100%; height:auto;`;
+  screen.setAttribute('style', `${sizing} ${screenStyleAttr(s, currentIndex)}`);
+  screen.innerHTML = slideHTML(s, currentIndex);
+  document.getElementById('navCount').textContent = `${currentIndex+1} / ${deck.slides.length}`;
+}
+
+function openDrive(){ window.open('https://drive.google.com/drive/my-drive', '_blank'); }
+
+/* ============== PPTX EXPORT (hand-built OOXML via JSZip) ============== */
+function xmlEscape(str){
+  return String(str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
+}
+const EMU_W = 12192000, EMU_H = 6858000; // fixed design space all shape math below is authored in
+let OUT_W = EMU_W, OUT_H = EMU_H; // actual output canvas size for the current export; slides are scaled into this via a group transform
+
+function themeXml(){
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Carousel">
+<a:themeElements>
+<a:clrScheme name="Carousel">
+<a:dk1><a:srgbClr val="111114"/></a:dk1>
+<a:lt1><a:srgbClr val="FFFFFF"/></a:lt1>
+<a:dk2><a:srgbClr val="75757F"/></a:dk2>
+<a:lt2><a:srgbClr val="F7F7F8"/></a:lt2>
+<a:accent1><a:srgbClr val="FF6B35"/></a:accent1>
+<a:accent2><a:srgbClr val="3B82F6"/></a:accent2>
+<a:accent3><a:srgbClr val="8B5CF6"/></a:accent3>
+<a:accent4><a:srgbClr val="12A594"/></a:accent4>
+<a:accent5><a:srgbClr val="EC4899"/></a:accent5>
+<a:accent6><a:srgbClr val="FF6B35"/></a:accent6>
+<a:hlink><a:srgbClr val="3B82F6"/></a:hlink>
+<a:folHlink><a:srgbClr val="8B5CF6"/></a:folHlink>
+</a:clrScheme>
+<a:fontScheme name="Carousel">
+<a:majorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont>
+<a:minorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont>
+</a:fontScheme>
+<a:fmtScheme name="Carousel">
+<a:fillStyleLst><a:solidFill><a:schemeClr val="accent1"/></a:solidFill><a:solidFill><a:schemeClr val="accent1"/></a:solidFill><a:solidFill><a:schemeClr val="accent1"/></a:solidFill></a:fillStyleLst>
+<a:lnStyleLst><a:ln w="6350"><a:solidFill><a:schemeClr val="accent1"/></a:solidFill></a:ln><a:ln w="12700"><a:solidFill><a:schemeClr val="accent1"/></a:solidFill></a:ln><a:ln w="19050"><a:solidFill><a:schemeClr val="accent1"/></a:solidFill></a:ln></a:lnStyleLst>
+<a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst>
+<a:bgFillStyleLst><a:solidFill><a:schemeClr val="lt1"/></a:solidFill><a:solidFill><a:schemeClr val="lt1"/></a:solidFill><a:solidFill><a:schemeClr val="lt1"/></a:solidFill></a:bgFillStyleLst>
+</a:fmtScheme>
+</a:themeElements>
+</a:theme>`;
+}
+function masterXml(){
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:sldMaster xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+<p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>
+<p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree>
+</p:cSld>
+<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/>
+<p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rIdLayout1"/></p:sldLayoutIdLst>
+</p:sldMaster>`;
+}
+function masterRelsXml(){
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+<Relationship Id="rIdLayout1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>
+<Relationship Id="rIdTheme1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="../theme/theme1.xml"/>
+</Relationships>`;
+}
+function layoutXml(){
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:sldLayout xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" type="blank" preserve="1">
+<p:cSld name="Blank"><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld>
+<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>
+</p:sldLayout>`;
+}
+function layoutRelsXml(){
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+<Relationship Id="rIdMaster1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="../slideMasters/slideMaster1.xml"/>
+</Relationships>`;
+}
+function textBoxSp(id, name, x, y, w, h, paragraphsXml, align){
+  align = align || 't';
+  return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${name}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>
+<p:spPr><a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${w}" cy="${h}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>
+<p:txBody><a:bodyPr wrap="square" anchor="${align}"><a:noAutofit/></a:bodyPr><a:lstStyle/>${paragraphsXml}</p:txBody></p:sp>`;
+}
+function rectSp(id, name, x, y, w, h, hexColor, radius, alphaPct){
+  const geom = radius ? `<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val ${radius}"/></a:avLst></a:prstGeom>` : `<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>`;
+  const fill = alphaPct != null ? `<a:solidFill><a:srgbClr val="${hexColor}"><a:alpha val="${Math.round(alphaPct*1000)}"/></a:srgbClr></a:solidFill>` : `<a:solidFill><a:srgbClr val="${hexColor}"/></a:solidFill>`;
+  return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${name}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+<p:spPr><a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${w}" cy="${h}"/></a:xfrm>${geom}${fill}<a:ln><a:noFill/></a:ln></p:spPr>
+<p:txBody><a:bodyPr/><a:lstStyle/><a:p/></p:txBody></p:sp>`;
+}
+function picSp(id, name, relId){
+  return `<p:pic>
+<p:nvPicPr><p:cNvPr id="${id}" name="${name}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>
+<p:blipFill><a:blip r:embed="${relId}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>
+<p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${EMU_W}" cy="${EMU_H}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>
+</p:pic>`;
+}
+function ovalSp(id, name, x, y, d, hexColor){
+  return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${name}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+<p:spPr><a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${d}" cy="${d}"/></a:xfrm><a:prstGeom prst="ellipse"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="${hexColor}"/></a:solidFill><a:ln><a:noFill/></a:ln></p:spPr>
+<p:txBody><a:bodyPr/><a:lstStyle/><a:p/></p:txBody></p:sp>`;
+}
+function para(text, sizeHundredths, opts){
+  opts = opts || {};
+  const color = opts.color || '111114';
+  const bold = opts.bold ? '1' : '0';
+  const italic = opts.italic ? '1' : '0';
+  const spc = opts.spc ? ` spc="${opts.spc}"` : '';
+  const align = opts.align ? ` algn="${opts.align}"` : '';
+  const bullet = opts.bullet ? `<a:buFont typeface="Arial"/><a:buChar char="●"/>` : `<a:buNone/>`;
+  const indent = opts.bullet ? ' marL="228600" indent="-228600"' : '';
+  const spcBef = opts.spaceBefore ? `<a:spcBef><a:spcPts val="${opts.spaceBefore}"/></a:spcBef>` : '';
+  return `<a:p><a:pPr${indent}${align}>${spcBef}${bullet}</a:pPr><a:r><a:rPr lang="en-US" sz="${sizeHundredths}" b="${bold}" i="${italic}"${spc}><a:solidFill><a:srgbClr val="${color}"/></a:solidFill><a:latin typeface="${FONT_STACKS[slideTheme.font].pptx}"/></a:rPr><a:t>${xmlEscape(text)}</a:t></a:r></a:p>`;
+}
+
+const PPTX_TINTS = {'FF6B35':'FFF1EA', '3B82F6':'EAF1FF', '8B5CF6':'F3EEFF', '12A594':'E8F9F6'};
+const PPTX_BG_MODES = { white: {bg:'FFFFFF', card:'F7F7F8'}, gray: {bg:'EBEBEF', card:'E1E1E6'}, warm: {bg:'F6F1EA', card:'EDE5D6'} };
+
+function pptxSkinFor(s, index){
+  if(deck && deck.contentType === 'document') return 'light';
+  if(s.type === 'title' || s.type === 'section') return 'bold';
+  if(s.type === 'quote') return 'tint';
+  return (index % 2 === 0) ? 'light' : 'tint';
+}
+
+function headerBlock(s, accentHex, marginX, kickerColor, textColor){
+  let shapes = '';
+  shapes += textBoxSp(3, 'kicker', marginX, 550000, EMU_W-marginX*2, 380000,
+    para((s.kicker||'').toUpperCase(), 1400, {color: kickerColor, spc:200, bold:true}));
+  shapes += textBoxSp(4, 'title', marginX, 950000, EMU_W-marginX*2, 900000,
+    para(s.title||'', 3000, {bold:true, color:textColor}));
+  return shapes;
+}
+
+function slideXml(s, index, accentHex, imageFilename){
+  const marginX = 685800;
+  const skin = pptxSkinFor(s, index);
+  const hasImage = !!imageFilename;
+  const bgHex = hasImage ? '111114' : (skin === 'bold' ? accentHex : (skin === 'tint' ? (PPTX_TINTS[accentHex]||'F7F7F8') : PPTX_BG_MODES[slideTheme.bg].bg));
+  const textHex = (skin === 'bold' || hasImage) ? 'FFFFFF' : '111114';
+  const mutedHex = (skin === 'bold' || hasImage) ? 'FFFFFF' : '75757F';
+  const kickerHex = (skin === 'bold' || hasImage) ? 'FFFFFF' : accentHex;
+  const cardHex = skin === 'bold' ? 'FFFFFF' : (skin === 'tint' ? 'FFFFFF' : PPTX_BG_MODES[slideTheme.bg].card);
+  let shapes = '';
+  if(hasImage){
+    shapes += picSp(200, 'bgphoto', 'rIdImg1');
+    shapes += rectSp(201, 'overlay', 0, 0, EMU_W, EMU_H, accentHex, 0, 55);
+  }
+  if(!hasImage && skin !== 'bold') shapes += rectSp(2, 'topbar', 0, 0, EMU_W, 68580, accentHex);
+  shapes += rectSp(21, 'badge', marginX, 500000, 620000, 620000, (skin==='bold'||hasImage) ? 'FFFFFF' : accentHex, 30000);
+  shapes += textBoxSp(22, 'badgenum', marginX, 500000, 620000, 620000,
+    para(String(index+1).padStart(2,'0'), 1600, {color: (skin==='bold'||hasImage) ? accentHex : 'FFFFFF', bold:true, align:'ctr'}), 'ctr');
+
+  if(s.type === 'title'){
+    shapes += textBoxSp(3, 'kicker', marginX, 1500000, EMU_W-marginX*2, 400000,
+      para((s.kicker||'').toUpperCase(), 1400, {color: kickerHex, spc:200, bold:true}));
+    shapes += textBoxSp(4, 'title', marginX, 1950000, EMU_W-marginX*2, 1900000,
+      para(s.title||'', 4400, {bold:true, color:textHex}));
+    shapes += textBoxSp(5, 'subtitle', marginX, 4000000, EMU_W-marginX*2, 1200000,
+      para(s.subtitle||'', 1800, {color:mutedHex}));
+
+  } else if(s.type === 'section'){
+    shapes += textBoxSp(3, 'actlabel', marginX, 2700000, EMU_W-marginX*2, 350000,
+      para('ACT '+String(index+1).padStart(2,'0'), 1300, {color:kickerHex, align:'ctr', spc:200, bold:true}));
+    shapes += textBoxSp(4, 'title', marginX, 3100000, EMU_W-marginX*2, 1300000,
+      para(s.title||'', 4000, {bold:true, align:'ctr', color:textHex}));
+
+  } else if(s.type === 'quote'){
+    shapes += textBoxSp(3, 'quote', marginX, 2300000, EMU_W-marginX*2, 1800000,
+      para('\u201C'+(s.quote||'')+'\u201D', 2800, {bold:true, align:'ctr', color:textHex}));
+    shapes += textBoxSp(4, 'attribution', marginX, 4100000, EMU_W-marginX*2, 500000,
+      para('\u2014 '+(s.attribution||''), 1500, {color:mutedHex, align:'ctr'}));
+
+  } else if(s.type === 'icons'){
+    shapes += headerBlock(s, accentHex, marginX, kickerHex, textHex);
+    const items = (s.items||[]).slice(0,4);
+    const cols = 2, cardW = (EMU_W-marginX*2-300000)/cols, cardH = 1500000, gap = 300000;
+    items.forEach((it,idx)=>{
+      const col = idx % cols, row = Math.floor(idx/cols);
+      const x = marginX + col*(cardW+gap), y = 2600000 + row*(cardH+250000);
+      shapes += rectSp(30+idx*3, 'card', x, y, cardW, cardH, cardHex, 12000);
+      shapes += ovalSp(31+idx*3, 'dot', x+250000, y+250000, 420000, accentFor(idx).replace('#',''));
+      shapes += textBoxSp(32+idx*3, 'txt', x+250000, y+750000, cardW-500000, cardH-800000,
+        para(textOf(it,'label','title','name'), 1600, {bold:true, color:textHex})+para(textOf(it,'description','desc','text'), 1300, {color:mutedHex, spaceBefore:400}));
+    });
+
+  } else if(s.type === 'comparison'){
+    shapes += headerBlock(s, accentHex, marginX, kickerHex, textHex);
+    const colW = (EMU_W-marginX*2-300000)/2;
+    const leftX = marginX, rightX = marginX+colW+300000, y = 2600000, h = 3600000;
+    shapes += rectSp(40, 'leftcol', leftX, y, colW, h, cardHex, 10000);
+    shapes += rectSp(41, 'rightcol', rightX, y, colW, h, cardHex, 10000);
+    shapes += rectSp(42, 'leftbar', leftX, y, colW, 40000, 'FF6B35');
+    shapes += rectSp(43, 'rightbar', rightX, y, colW, 40000, '3B82F6');
+    shapes += textBoxSp(44, 'lefthead', leftX+250000, y+220000, colW-500000, 400000,
+      para((s.leftLabel||'Before').toUpperCase(), 1500, {bold:true, color:'FF6B35', spc:100}));
+    shapes += textBoxSp(45, 'righthead', rightX+250000, y+220000, colW-500000, 400000,
+      para((s.rightLabel||'After').toUpperCase(), 1500, {bold:true, color:'3B82F6', spc:100}));
+    shapes += textBoxSp(46, 'leftpts', leftX+250000, y+750000, colW-500000, h-900000,
+      (s.leftPoints||[]).map(p=>para(p, 1500, {bullet:true, spaceBefore:1000, color:textHex})).join(''));
+    shapes += textBoxSp(47, 'rightpts', rightX+250000, y+750000, colW-500000, h-900000,
+      (s.rightPoints||[]).map(p=>para(p, 1500, {bullet:true, spaceBefore:1000, color:textHex})).join(''));
+
+  } else if(s.type === 'stats'){
+    shapes += headerBlock(s, accentHex, marginX, kickerHex, textHex);
+    const stats = (s.stats||[]).slice(0,3);
+    const colW = (EMU_W-marginX*2)/3;
+    stats.forEach((st,idx)=>{
+      const x = marginX + idx*colW;
+      shapes += textBoxSp(50+idx*2, 'num', x, 3000000, colW-200000, 1000000,
+        para(textOf(st,'number','value','stat'), 4400, {bold:true, color:accentFor(idx), align:'ctr'}), 'ctr');
+      shapes += textBoxSp(51+idx*2, 'lbl', x, 4050000, colW-200000, 500000,
+        para(textOf(st,'label','title','name'), 1300, {color:mutedHex, align:'ctr'}), 'ctr');
+    });
+
+  } else if(s.type === 'process'){
+    shapes += headerBlock(s, accentHex, marginX, kickerHex, textHex);
+    const steps = (s.steps||[]).slice(0,5);
+    const n = Math.max(steps.length,1);
+    const colW = (EMU_W-marginX*2)/n;
+    shapes += rectSp(60, 'line', marginX+colW/2, 3050000, EMU_W-marginX*2-colW, 20000, 'E7E7EA');
+    steps.forEach((st,idx)=>{
+      const x = marginX + idx*colW;
+      shapes += ovalSp(61+idx*3, 'circ', x+colW/2-260000, 2800000, 520000, accentHex);
+      shapes += textBoxSp(62+idx*3, 'circnum', x+colW/2-260000, 2800000, 520000, 520000,
+        para(String(idx+1), 1600, {bold:true, color:'FFFFFF', align:'ctr'}), 'ctr');
+      shapes += textBoxSp(63+idx*3, 'steplbl', x+40000, 3550000, colW-80000, 700000,
+        para(textOf(st,'label','title','name','text'), 1300, {bold:true, align:'ctr', color:textHex}), 't');
+    });
+
+  } else {
+    shapes += headerBlock(s, accentHex, marginX, kickerHex, textHex);
+    const bullets = (s.bullets||[]).map(b => para(b, 1800, {bullet:true, spaceBefore:1400, color:textHex})).join('');
+    shapes += textBoxSp(5, 'body', marginX, 2700000, EMU_W-marginX*2-400000, 3700000, bullets);
+  }
+
+  shapes += textBoxSp(9, 'slidenum', EMU_W-1400000, EMU_H-560000, 1000000, 300000,
+    para(String(index+1).padStart(2,'0')+' / '+String(deck.slides.length).padStart(2,'0'), 1100, {color:mutedHex, align:'r'}));
+
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+<p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="${bgHex}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>
+<p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>
+<p:grpSp>
+<p:nvGrpSpPr><p:cNvPr id="500" name="content"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>
+<p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${OUT_W}" cy="${OUT_H}"/><a:chOff x="0" y="0"/><a:chExt cx="${EMU_W}" cy="${EMU_H}"/></a:xfrm></p:grpSpPr>
+${shapes}
+</p:grpSp>
+</p:spTree></p:cSld>
+</p:sld>`;
+}
+function slideRelsXml(imageFilename){
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+<Relationship Id="rIdLayout1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>
+${imageFilename ? `<Relationship Id="rIdImg1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/${imageFilename}"/>` : ''}
+</Relationships>`;
+}
+async function embedImageBytes(zip, dataUrl, mediaIndex){
+  try{
+    const match = dataUrl.match(/^data:([^;]+);base64,(.*)$/);
+    if(!match) return null;
+    const mime = match[1];
+    const ext = mime === 'image/png' ? 'png' : (mime === 'image/gif' ? 'gif' : 'jpg');
+    const binary = atob(match[2]);
+    const bytes = new Uint8Array(binary.length);
+    for(let i=0;i<binary.length;i++) bytes[i] = binary.charCodeAt(i);
+    const filename = `image${mediaIndex}.${ext}`;
+    zip.file(`ppt/media/${filename}`, bytes);
+    return filename;
+  }catch(err){
+    console.error('pptx image embed failed', err);
+    return null;
+  }
+}
+async function downloadPptx(){
+  if(!deck) return;
+  const profile = profileFor(deck);
+  OUT_W = profile.emuW; OUT_H = profile.emuH;
+  const zip = new JSZip();
+  const n = deck.slides.length;
+  zip.file('[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+<Default Extension="xml" ContentType="application/xml"/>
+<Default Extension="jpg" ContentType="image/jpeg"/>
+<Default Extension="jpeg" ContentType="image/jpeg"/>
+<Default Extension="png" ContentType="image/png"/>
+<Default Extension="gif" ContentType="image/gif"/>
+<Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>
+<Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/>
+<Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/>
+<Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>
+${Array.from({length:n}).map((_,i)=>`<Override PartName="/ppt/slides/slide${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>`).join('\n')}
+</Types>`);
+  zip.file('_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/>
+</Relationships>`);
+  zip.file('ppt/presentation.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:presentation xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+<p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rIdMaster1"/></p:sldMasterIdLst>
+<p:sldIdLst>
+${Array.from({length:n}).map((_,i)=>`<p:sldId id="${256+i}" r:id="rIdSlide${i+1}"/>`).join('\n')}
+</p:sldIdLst>
+<p:sldSz cx="${OUT_W}" cy="${OUT_H}" type="${profile.sldSzType}"/>
+<p:notesSz cx="6858000" cy="9144000"/>
+</p:presentation>`);
+  zip.file('ppt/_rels/presentation.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+<Relationship Id="rIdMaster1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="slideMasters/slideMaster1.xml"/>
+${Array.from({length:n}).map((_,i)=>`<Relationship Id="rIdSlide${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide${i+1}.xml"/>`).join('\n')}
+</Relationships>`);
+  zip.file('ppt/theme/theme1.xml', themeXml());
+  zip.file('ppt/slideMasters/slideMaster1.xml', masterXml());
+  zip.file('ppt/slideMasters/_rels/slideMaster1.xml.rels', masterRelsXml());
+  zip.file('ppt/slideLayouts/slideLayout1.xml', layoutXml());
+  zip.file('ppt/slideLayouts/_rels/slideLayout1.xml.rels', layoutRelsXml());
+
+  let mediaCounter = 1;
+  for(let i=0; i<deck.slides.length; i++){
+    const s = deck.slides[i];
+    let imageFilename = null;
+    if(s.photoUrl){
+      imageFilename = await embedImageBytes(zip, s.photoUrl, mediaCounter);
+      if(imageFilename) mediaCounter++;
+    }
+    zip.file(`ppt/slides/slide${i+1}.xml`, slideXml(s, i, accentFor(i).replace('#',''), imageFilename));
+    zip.file(`ppt/slides/_rels/slide${i+1}.xml.rels`, slideRelsXml(imageFilename));
+  }
+
+  const blob = await zip.generateAsync({type:'blob', mimeType:'application/vnd.openxmlformats-officedocument.presentationml.presentation'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = (deck.deckTitle || 'carousel-deck').replace(/[^a-z0-9\-_ ]/gi,'').trim().replace(/\s+/g,'-') + '.pptx';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 4000);
+}
+</script>
+</body>
+</html>
