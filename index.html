@@ -464,6 +464,7 @@ try{
     if(user){
       profile = { email: user.email, username: user.displayName || (user.email ? user.email.split('@')[0] : 'user'), uid: user.uid, photoURL: user.photoURL || null };
       try{ await window.storage.set('profile', JSON.stringify(profile), false); }catch(e){}
+      closeSignInModal();
     } else if(profile && !profile.uid){
       /* keep local-only profile (from "More options") as-is — Firebase has nothing to say about it */
     } else {
@@ -471,25 +472,32 @@ try{
     }
     renderAccountButton();
   });
+  fbAuth.getRedirectResult().catch(err=>{
+    console.error('redirect sign-in error', err);
+    if(err && err.code && err.code !== 'auth/no-auth-event'){
+      showOAuthNote(explainAuthError(err));
+    }
+  });
 }catch(err){
   console.error('Firebase init failed', err);
+}
+
+function explainAuthError(err){
+  if(err.code === 'auth/unauthorized-domain'){
+    return "This domain isn't authorized yet — go to Firebase → Authentication → Settings → Authorized domains and add the exact domain shown in your browser's address bar.";
+  }
+  return err.message || 'Sign-in failed. Please try again.';
 }
 
 async function signInWithGoogle(){
   if(!fbAuth){ showOAuthNote('Firebase failed to load — check your connection and try again.'); return; }
   try{
     const provider = new firebase.auth.GoogleAuthProvider();
-    await fbAuth.signInWithPopup(provider);
-    closeSignInModal();
+    await fbAuth.signInWithRedirect(provider);
+    /* page navigates away to Google here; execution resumes via getRedirectResult() above after it comes back */
   }catch(err){
     console.error(err);
-    let msg = err.message || 'Sign-in failed.';
-    if(err.code === 'auth/unauthorized-domain'){
-      msg = "This domain isn't authorized yet — go to Firebase → Authentication → Settings → Authorized domains and add it.";
-    } else if(err.code === 'auth/popup-blocked' || err.code === 'auth/popup-closed-by-user'){
-      msg = "The Google sign-in popup was blocked or closed — allow popups for this site and try again.";
-    }
-    showOAuthNote(msg);
+    showOAuthNote(explainAuthError(err));
   }
 }
 
